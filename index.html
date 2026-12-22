@@ -68,6 +68,23 @@ body.lap .hand .c{width:64px;height:98px}body.lap .tc .c{width:66px;height:94px}
 .kx{position:absolute;right:6px;top:-4px;width:22px;height:22px;padding:0;min-height:0;border-radius:50%;background:#c62828;margin:0}.kx .i{width:12px;height:12px}
 .seats{display:flex;flex-wrap:wrap;justify-content:center}.seat{width:46%;max-width:200px;background:#0006;border-radius:14px;margin:6px;padding:10px;text-align:center}
 .seat .av{width:56px;height:56px;font-size:24px}.seat.e .av{opacity:.5}.seat button{font-size:13px}
+.c{background:url(cards.webp) no-repeat;background-size:1300% 500%;aspect-ratio:180/261;height:auto!important;border-radius:0;box-shadow:none;overflow:visible;border:0;filter:drop-shadow(0 2px 4px #0009)}
+.hand .c{width:44px;margin-left:-18px}.hand .c:first-child{margin-left:0}.tc .c{width:50px}
+body.lap .hand .c{width:66px;margin-left:-20px}body.lap .tc .c{width:72px}
+@media (orientation:landscape) and (max-height:520px){body:not(.lap) .hand .c{width:38px;margin-left:-16px}body:not(.lap) .tc .c{width:40px}}
+.hand .c:hover{transform:translateY(-8px)}.hand .c.sel{transform:translateY(-16px)}
+.fan{height:32px}.bkc{display:inline-block;width:22px;aspect-ratio:180/261;margin-left:-14px;background:url(cards.webp) no-repeat;background-size:1300% 500%;background-position:16.667% 100%;filter:drop-shadow(0 1px 2px #0009)}.fan .bkc:first-child{margin-left:0}
+.tc{animation:none}
+.tc.fly{animation:fly .35s cubic-bezier(.2,.8,.25,1)}
+.tc.sweep{animation:sweep .45s ease-in .9s forwards}
+.tc.fly.sweep{animation:fly .35s cubic-bezier(.2,.8,.25,1),sweep .45s ease-in .9s forwards}
+@keyframes fly{from{left:var(--sx);top:var(--sy);transform:translate(-50%,-50%) scale(.55);opacity:.3}}
+@keyframes sweep{to{left:var(--wx);top:var(--wy);transform:translate(-50%,-50%) scale(.35);opacity:0}}
+.deal{animation:deal .45s cubic-bezier(.2,.8,.25,1) both}@keyframes deal{from{opacity:0;transform:translateY(70px) scale(.8)}}
+.av.t{animation:pulse 1.3s ease-in-out infinite}@keyframes pulse{50%{box-shadow:0 0 18px 4px #ffd54a}}
+.dr{animation:slide .22s ease-out}@keyframes slide{from{transform:translateX(100%)}}
+.ban{transition:opacity .2s}
+@media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
 </style></head><body><svg style="display:none"><symbol id="sS" viewBox="0 0 24 24"><path d="M12 2C8 8 3 10 3 14a4.5 4.5 0 0 0 8 2.5c0 2-.5 3.5-2 5h6c-1.5-1.5-2-3-2-5A4.5 4.5 0 0 0 21 14c0-4-5-6-9-12z"/></symbol><symbol id="sH" viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></symbol><symbol id="sD" viewBox="0 0 24 24"><path d="M12 2l8 10-8 10-8-10z"/></symbol><symbol id="sC" viewBox="0 0 24 24"><path d="M12 2a4.2 4.2 0 0 0-3.6 6.3A4.5 4.5 0 1 0 11 15.5c0 2-.5 4-2 6h6c-1.5-2-2-4-2-6a4.5 4.5 0 1 0 2.6-7.2A4.2 4.2 0 0 0 12 2z"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.3 4.6 1.7 7.3L12 17.8 5.6 21.5l1.7-7.3L2 9.6 9 9z"/></symbol>
 <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/></symbol><symbol id="i-desk" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol><symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3 11v2h6v-2a6 6 0 0 0-3-11z"/></symbol><symbol id="i-robot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4"/><circle cx="9.5" cy="13" r="1"/><circle cx="14.5" cy="13" r="1"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-cards" viewBox="0 0 24 24"><rect x="6" y="5" width="11" height="15" rx="2"/><path d="M9 2h9a2 2 0 0 1 2 2v12"/></symbol></svg>
 <div id="toast"></div><div id="a"></div>
@@ -96,8 +113,9 @@ connect();
 document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))connect()});
 const SY={S:'♠',H:'♥',D:'♦',C:'♣',N:'No Color'};
 const L=c=>c[0]=='J'?'🃏':SY[c[0]]+({11:'J',12:'Q',13:'K',14:'A'}[+c.slice(1)]||c.slice(1));
-const RN=c=>({11:'J',12:'Q',13:'K',14:'A'}[+c.slice(1)]||c.slice(1));
-const card=(c,x='')=>c[0]=='J'?`<span class="c jk ${x}"><b class="cr">★</b><svg class="cb" viewBox="0 0 24 24"><use href="#i-star"/></svg><i class="jt">JOKER</i></span>`:`<span class="c ${'HD'.includes(c[0])?'r ':''}${x}"><b class="cr">${RN(c)}</b><svg class="cs" viewBox="0 0 24 24"><use href="#s${c[0]}"/></svg><svg class="cb" viewBox="0 0 24 24"><use href="#s${c[0]}"/></svg></span>`;
+const SP=c=>c[0]=='J'?(c=='J1'?'0% 100%':'8.333% 100%'):`${(+c.slice(1)-2)*100/12}% ${'SHDC'.indexOf(c[0])*25}%`;
+const card=(c,x='',st='')=>`<span class="c ${x}" style="background-position:${SP(c)};${st}"></span>`;
+let PT=new Set(),PH=new Set(),SWK='';
 const nT=()=>S.n==6&&S.tm=='pairs'?3:2,T=s=>s%nT(),TN=t=>'ABC'[t];
 const ord=c=>c[0]=='J'?-1:'SHDC'.indexOf(c[0])*100-(+c.slice(1));
 const P4=[[50,90,50,64],[10,45,34,50],[50,8,50,34],[90,45,66,50]];
@@ -165,16 +183,23 @@ function game(){
   else if(my&&g.phase=='bid2')ctl=slider('Make your bid',0,13,'bid2',sug);
   if(g.phase=='rend')ctl=`<div class="bp"><h3>Round over</h3>${k.map(t=>`Team ${TN(t)}: ${g.rs[t]}`).join(' | ')}<br><button class="g" onclick="send({t:'next'})">${S.round+1>=S.n?'Finish':'Next round'}</button></div>`;
   if(g.phase=='end'){const v=k.map(t=>S.totals[t]),m=Math.max(...v),w=v.map((x,i)=>x==m?i:-1).filter(i=>i>=0);ctl=`<div class="bp"><h3>${w.length>1?'Draw!':'Team '+TN(w[0])+' wins!'}</h3>${k.map(t=>`Team ${TN(t)}: ${S.totals[t]}`).join(' | ')}</div>`}
-  const cards=g.trick.length?g.trick:(g.last?g.last.cards:[]);
+  let cards=g.trick,sweep=false;
+  if(!cards.length&&g.last){const k=S.round+':'+g.last.cards.map(x=>x.c).join();if(SWK!=k){SWK=k;cards=g.last.cards;sweep=true}}
+  const nowT=new Set(),tcH=cards.map(x=>{const id=x.s+x.c,p=pos(x.s),w=sweep?pos(g.last.w):null;nowT.add(id);
+    return `<div class="tc ${PT.has(id)?'':'fly'} ${sweep?'sweep':''}" style="left:${p[2]}%;top:${p[3]}%;--sx:${p[0]}%;--sy:${p[1]}%;${w?`--wx:${w[0]}%;--wy:${w[1]}%`:''}">${card(x.c)}</div>`}).join('');
+  PT=nowT;
+  const nowH=new Set(hand);let di=0;
+  const handH=hand.map(c=>{const nw=!PH.has(c);return `<span onclick="tap('${c}')">${card(c,(nw?'deal ':'')+(ST.hl&&g.phase=='play'&&my&&!valid(c,g)?'dim ':'')+(sel==c?'sel':''),nw?`animation-delay:${di++*45}ms`:'')}</span>`}).join('');
+  PH=nowH;
   return `<div id="g"><div class="top"><div>${ST.mini?`<table class="mini"><tr><th>Round ${S.round+1}/${S.n}</th>${k.map(t=>`<th>${TN(t)}</th>`).join('')}</tr><tr><td>Bid/Won</td>${k.map(t=>`<td>${g.tb[t]??'-'}/${g.tricks[t]}</td>`).join('')}</tr><tr><td>Total</td>${k.map(t=>`<td>${S.totals[t]}</td>`).join('')}</tr></table>`:''}</div>
    <div>${layBtn()}<button class="ic" onclick="openM('pts')">${ic('chart')}</button>${chB()}<button class="ic" onclick="openM('set')">${ic('gear')}</button></div></div>
   <div class="pw">Power: ${g.trump?SY[g.trump]:'—'}${g.high?` · ${esc(S.names[g.high.s])} bid ${g.high.v}`:''}</div><div id="tb">
-   ${S.names.map((x,i)=>{if(i==me)return'';const p=pos(i),t=T(i);return `<div class="pl" style="left:${p[0]}%;top:${p[1]}%"><div class="av ${g.turn==i&&live?'t':''}">${S.bots[i]?ic('robot'):esc(x[0]).toUpperCase()}</div>${S.host&&!S.bots[i]?`<button class="kx" onclick="if(confirm('Remove this player? A bot will take over.'))send({t:'kick',seat:${i}})">${ic('x')}</button>`:''}<div class="nm">${x.replace(/</g,'&lt;')}</div><div class="pill">${ic('cards')} ${g.sizes[i]} · ${TN(t)} ${g.tb[t]??'-'}/${g.tricks[t]}</div></div>`}).join('')}
-   ${cards.map(x=>{const p=pos(x.s);return `<div class="tc" style="left:${p[2]}%;top:${p[3]}%;${g.trick.length?'':'opacity:.55'}">${card(x.c)}</div>`}).join('')}
+   ${S.names.map((x,i)=>{if(i==me)return'';const p=pos(i),t=T(i);return `<div class="pl" style="left:${p[0]}%;top:${p[1]}%"><div class="av ${g.turn==i&&live?'t':''}">${S.bots[i]?ic('robot'):esc(x[0]).toUpperCase()}</div>${S.host&&!S.bots[i]?`<button class="kx" onclick="if(confirm('Remove this player? A bot will take over.'))send({t:'kick',seat:${i}})">${ic('x')}</button>`:''}<div class="nm">${x.replace(/</g,'&lt;')}</div><div class="fan">${'<i class="bkc"></i>'.repeat(Math.min(g.sizes[i],5))}</div><div class="pill">${g.sizes[i]} · ${TN(t)} ${g.tb[t]??'-'}/${g.tricks[t]}</div></div>`}).join('')}
+   ${tcH}
    ${g.phase=='play'&&my?'<div class="ban">Your Turn</div>':g.phase=='play'?`<div class="ban">${S.names[g.turn]}'s turn</div>`:''}
    ${ctl}</div>
   <div style="text-align:center"><span class="pill">You · ${TN(T(me))} ${g.tb[T(me)]??'-'}/${g.tricks[T(me)]}</span></div>
-  <div class="hand">${hand.map(c=>`<span onclick="tap('${c}')">${card(c,(ST.hl&&g.phase=='play'&&my&&!valid(c,g)?'dim ':'')+(sel==c?'sel':''))}</span>`).join('')}</div></div>`+modal();
+  <div class="hand">${handH}</div></div>`+modal();
 }
 function draw(){
   const a=document.getElementById('a'),f=document.activeElement,fid=f&&f.id,fv=f&&f.value;

@@ -1,5 +1,5 @@
 const http=require('http'),fs=require('fs'),{WebSocketServer}=require('ws');
-const srv=http.createServer((q,r)=>{r.setHeader('Content-Type','text/html;charset=utf-8');r.end(fs.readFileSync(__dirname+'/index.html'))});
+const srv=http.createServer((q,r)=>{if(q.url.startsWith('/cards.webp')){r.setHeader('Content-Type','image/webp');r.setHeader('Cache-Control','public,max-age=86400');return r.end(fs.readFileSync(__dirname+'/cards.webp'))}r.setHeader('Content-Type','text/html;charset=utf-8');r.end(fs.readFileSync(__dirname+'/index.html'))});
 const wss=new WebSocketServer({server:srv}),rooms={},SU=['S','H','D','C'];
 const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
 const uid=()=>Math.random().toString(36).slice(2,10);
