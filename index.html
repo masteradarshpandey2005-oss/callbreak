@@ -27,9 +27,27 @@ button{background:#a8452e;color:#fff;font-weight:700}
 .row{display:flex;justify-content:space-between;align-items:center;padding:10px 0;border-bottom:1px solid #0002}
 .box{background:#0005;border-radius:10px;padding:8px;margin:6px;line-height:1.6}
 .md table{width:100%;border-collapse:collapse;text-align:center}.md td,.md th{border-bottom:1px solid #0002;padding:4px}
+body.lap #a{max-width:1000px;margin:0 auto}
+body.lap #tb{height:64vh;max-height:600px}
+body.lap .c{font-size:20px;padding:12px 8px;min-width:46px}
+body.lap .hand .c{width:62px;height:96px;margin-left:-12px}
+body.lap .av{width:60px;height:60px;line-height:60px;font-size:26px}
+body.lap .pl{width:130px}body.lap .nm,body.lap .pill{font-size:15px}
+body.lap .mini{font-size:15px}
+@media (orientation:landscape) and (max-height:520px){
+body:not(.lap) #tb{height:56vh;min-height:170px}
+body:not(.lap) .hand{padding:8px 4px 4px}
+body:not(.lap) .hand .c{width:36px;height:50px;padding:3px;margin-left:-14px;font-size:13px}
+body:not(.lap) .av{width:32px;height:32px;line-height:32px;font-size:14px;border-width:2px}
+body:not(.lap) .pl{width:84px}body:not(.lap) .nm,body:not(.lap) .pill{font-size:10px}
+body:not(.lap) .c{padding:4px 3px;min-width:28px;font-size:13px}
+body:not(.lap) .bp{padding:6px;max-width:320px}body:not(.lap) .bp h3{font-size:14px;margin:0 0 4px}
+body:not(.lap) .ban{top:84%;font-size:12px;padding:3px 10px}
+body:not(.lap) button{min-height:34px;padding:6px 10px}body:not(.lap) .ic{width:38px}
+body:not(.lap) .md{inset:3% 15% auto 15%}}
 </style></head><body><div id="a"></div>
 <script>
-let ws,S={},M=null,sel=null,sv=null;
+let ws,S={},M=null,sel=null,sv=null,LC='';
 let ST={mini:1,sug:0,hl:1,tap:1};try{ST=Object.assign(ST,JSON.parse(localStorage.cbs||'{}'))}catch(e){}
 const send=o=>ws&&ws.readyState==1&&ws.send(JSON.stringify(o));
 function connect(){
@@ -52,8 +70,11 @@ const ord=c=>c[0]=='J'?-1:'SHDC'.indexOf(c[0])*100-(+c.slice(1));
 const P4=[[50,90,50,64],[10,45,34,50],[50,8,50,34],[90,45,66,50]];
 const P6=[[50,90,50,64],[10,66,32,58],[10,26,32,42],[50,8,50,34],[90,26,68,42],[90,66,68,58]];
 const setO=()=>send({t:'opts',n:+document.getElementById('on').value,tm:document.getElementById('otm').value,rnd:document.getElementById('orn').checked});
+const curLay=()=>ST.lay||(innerWidth>900?'l':'m');
+const lay=()=>{ST.lay=curLay()=='l'?'m':'l';try{localStorage.cbs=JSON.stringify(ST)}catch(e){}draw()};
+const layBtn=()=>`<button class="ic" title="Switch layout" onclick="lay()">${curLay()=='l'?'📱':'🖥️'}</button>`;
 const tg=k=>{ST[k]=ST[k]?0:1;try{localStorage.cbs=JSON.stringify(ST)}catch(e){}draw()};
-const open=m=>{M=m;draw()};
+const openM=m=>{M=m;draw()};
 const sendChat=()=>{const i=document.getElementById('ci');if(i.value.trim()){send({t:'chat',text:i.value});i.value=''}};
 function valid(c,g){
   if(g.phase!='play'||g.turn!=S.seat)return false;
@@ -69,20 +90,20 @@ function slider(title,min,max,t,sug){
 }
 function modal(){
   const g=S.g;
-  if(M=='set')return `<div class="dr"><div class="row"><b>Settings</b><button class="ic" onclick="open(null)">✕</button></div>
+  if(M=='set')return `<div class="dr"><div class="row"><b>Settings</b><button class="ic" onclick="openM(null)">✕</button></div>
    ${[['mini','Show mini scorecard'],['sug','Suggest bid'],['hl','Highlight valid cards'],['tap','Touch to throw']].map(([k,l])=>`<div class="row">${l}<button class="${ST[k]?'g':''}" onclick="tg('${k}')">${ST[k]?'ON':'OFF'}</button></div>`).join('')}
    <div class="row"><button onclick="localStorage.removeItem('cb');location.reload()">Quit game</button></div></div>`;
   if(M=='pts'){const k=[...Array(nT()).keys()];
-   return `<div class="md"><div class="row"><b>Points table</b><button class="ic" onclick="open(null)">✕</button></div><table><tr><th>Round</th>${k.map(t=>`<th>Team ${TN(t)}</th>`).join('')}</tr>
+   return `<div class="md"><div class="row"><b>Points table</b><button class="ic" onclick="openM(null)">✕</button></div><table><tr><th>Round</th>${k.map(t=>`<th>Team ${TN(t)}</th>`).join('')}</tr>
    ${S.hist.map((h,i)=>`<tr><td>R${i+1}</td>${k.map(t=>`<td>${h.tb[t]}/${h.tk[t]}<br><b>${h.rs[t]}</b></td>`).join('')}</tr>`).join('')}
    <tr><th>Total</th>${k.map(t=>`<th>${S.totals[t]}</th>`).join('')}</tr></table><p style="font-size:12px">bid/won, then score</p></div>`}
-  if(M=='chat')return `<div class="md"><div class="row"><b>Chat</b><button class="ic" onclick="open(null)">✕</button></div>
+  if(M=='chat')return `<div class="md"><div class="row"><b>Chat</b><button class="ic" onclick="openM(null)">✕</button></div>
    <div style="max-height:40vh;overflow:auto">${S.chat.map(m=>`<div><b>${m.n.replace(/</g,'&lt;')}:</b> ${m.t.replace(/</g,'&lt;')}</div>`).join('')||'No messages yet'}</div>
    <input id="ci" placeholder="Type a message" style="width:70%" onkeydown="if(event.key=='Enter')sendChat()"><button class="g" onclick="sendChat()">Send</button></div>`;
   return '';
 }
 function lobby(){
-  return `<div class="top"><button class="ic" onclick="open('chat')">💬</button><b style="padding:10px">Room PIN: ${S.code}</b><button class="ic" onclick="localStorage.removeItem('cb');location.reload()">✕</button></div>
+  return `<div class="top"><span>${layBtn()}<button class="ic" onclick="openM('chat')">💬</button></span><b style="padding:10px">Room PIN: ${S.code}</b><button class="ic" onclick="localStorage.removeItem('cb');location.reload()">✕</button></div>
   <div class="box">${S.names.map((x,i)=>`${i+1}. ${x.replace(/</g,'&lt;')}${i==0?' (HOST)':''}`).join('<br>')}<br>Waiting… ${S.names.length}/${S.n}</div>
   <div class="box"><button onclick="navigator.share?navigator.share({title:'Call Break',text:'Join my game, PIN ${S.code}',url:location.href}):prompt('Copy link',location.href)">Share game link</button></div>`+
   (S.host?`<div class="box"><select id="on" onchange="setO()"><option value="4" ${S.n==4?'selected':''}>4 players</option><option value="6" ${S.n==6?'selected':''}>6 players</option></select>
@@ -106,7 +127,7 @@ function game(){
   if(g.phase=='end'){const v=k.map(t=>S.totals[t]),m=Math.max(...v),w=v.map((x,i)=>x==m?i:-1).filter(i=>i>=0);ctl=`<div class="bp"><h3>${w.length>1?'Draw!':'Team '+TN(w[0])+' wins!'}</h3>${k.map(t=>`Team ${TN(t)}: ${S.totals[t]}`).join(' | ')}</div>`}
   const cards=g.trick.length?g.trick:(g.last?g.last.cards:[]);
   return `<div class="top"><div>${ST.mini?`<table class="mini"><tr><th>Round ${S.round+1}/${S.n}</th>${k.map(t=>`<th>${TN(t)}</th>`).join('')}</tr><tr><td>Bid/Won</td>${k.map(t=>`<td>${g.tb[t]??'-'}/${g.tricks[t]}</td>`).join('')}</tr><tr><td>Total</td>${k.map(t=>`<td>${S.totals[t]}</td>`).join('')}</tr></table>`:''}</div>
-   <div><button class="ic" onclick="open('pts')">📊</button><button class="ic" onclick="open('chat')">💬</button><button class="ic" onclick="open('set')">⚙️</button></div></div>
+   <div>${layBtn()}<button class="ic" onclick="openM('pts')">📊</button><button class="ic" onclick="openM('chat')">💬</button><button class="ic" onclick="openM('set')">⚙️</button></div></div>
   <div id="tb"><div style="text-align:center;font-weight:700">Power: ${g.trump?SY[g.trump]:'—'}${g.high?` · ${S.names[g.high.s]} bid ${g.high.v}`:''}</div>
    ${S.names.map((x,i)=>{if(i==me)return'';const p=pos(i),t=T(i);return `<div class="pl" style="left:${p[0]}%;top:${p[1]}%"><div class="av ${g.turn==i&&live?'t':''}">${x[0].toUpperCase()}</div><div class="nm">${x.replace(/</g,'&lt;')}</div><div class="pill">🂠 ${g.sizes[i]} · ${TN(t)} ${g.tb[t]??'-'}/${g.tricks[t]}</div></div>`}).join('')}
    ${cards.map(x=>{const p=pos(x.s);return `<div class="tc" style="left:${p[2]}%;top:${p[3]}%;${g.trick.length?'':'opacity:.55'}">${card(x.c)}</div>`}).join('')}
@@ -117,13 +138,16 @@ function game(){
 }
 function draw(){
   const a=document.getElementById('a'),f=document.activeElement,fid=f&&f.id,fv=f&&f.value;
-  if(!S.code){a.innerHTML=`<div class="box" style="margin-top:30px"><h2>Call Break</h2><input id="nm" placeholder="Your name"><br>
+  document.body.className=curLay()=='l'?'lap':'';
+  if(!S.code){a.innerHTML=`<div class="box" style="margin-top:30px">${layBtn()}<h2>Call Break</h2><input id="nm" placeholder="Your name"><br>
   <select id="n" style="font-size:16px;padding:10px"><option value="4">4 players</option><option value="6">6 players</option></select>
   <button class="g" onclick="send({t:'create',name:nm.value,n:+n.value})">Create room</button><br>
   <input id="cd" placeholder="Room PIN"><button class="g" onclick="send({t:'join',name:nm.value,code:cd.value})">Join</button></div>`;return}
+  document.body.className=curLay()=='l'?'lap':'';
   a.innerHTML=S.started?game():lobby();
   if(fid==='ci'){const n=document.getElementById('ci');if(n){n.value=fv;n.focus()}}
   const c=document.getElementById('ci');if(c&&c.parentNode)c.parentNode.firstElementChild.nextElementSibling.scrollTop=1e5;
 }
+addEventListener('resize',()=>{if((curLay()=='l')!=document.body.classList.contains('lap'))draw()});
 draw();
 </script></body></html>
