@@ -8,13 +8,13 @@ input[type=number]{width:70px}
 .me{outline:3px solid #ffd54a}
 </style></head><body><div id="a"></div>
 <script>
-let ws,S=null;
+let ws,S={};
 const send=o=>ws&&ws.readyState==1&&ws.send(JSON.stringify(o));
 function connect(){
   ws=new WebSocket((location.protocol=='https:'?'wss':'ws')+'://'+location.host);
   ws.onopen=()=>{try{const k=JSON.parse(localStorage.cb||'null');if(k)send({t:'rejoin',code:k.code,id:k.id})}catch(e){}};
   ws.onmessage=e=>{const o=JSON.parse(e.data);
-    if(o.gone){localStorage.removeItem('cb');return}
+    if(o.gone){localStorage.removeItem('cb');S={};draw();return}
     if(o.err)return alert(o.err);
     if(o.id)try{localStorage.cb=JSON.stringify({code:o.code,id:o.id})}catch(e){}
     S=o;draw()};
@@ -60,4 +60,5 @@ function draw(){
   <div class="box">${c||(g.phase=='play'?(my?'Your turn — tap a card':'Waiting for '+S.names[g.turn]):'Waiting for '+S.names[g.turn])}</div>
   <div>${hand.map(x=>card(x,g.phase=='play'&&my)).join('')}</div>`;
 }
+draw();
 </script></body></html>
