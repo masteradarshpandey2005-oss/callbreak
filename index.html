@@ -45,9 +45,23 @@ body:not(.lap) .bp{padding:6px;max-width:320px}body:not(.lap) .bp h3{font-size:1
 body:not(.lap) .ban{top:84%;font-size:12px;padding:3px 10px}
 body:not(.lap) button{min-height:34px;padding:6px 10px}body:not(.lap) .ic{width:38px}
 body:not(.lap) .md{inset:3% 15% auto 15%}}
-</style></head><body><div id="a"></div>
+*{-webkit-tap-highlight-color:transparent;touch-action:manipulation}
+button{transition:transform .08s,opacity .2s}button:active{transform:scale(.94)}
+.tc{animation:pop .2s ease-out}.md,.dr,.bp,.ts{animation:fi .18s ease-out}
+@keyframes pop{from{transform:translate(-50%,-50%) scale(.6);opacity:.4}}@keyframes fi{from{opacity:0}}
+.dr{overflow:auto}.top>b{background:#000a;border-radius:12px}
+#toast{position:fixed;top:8px;left:50%;transform:translateX(-50%);z-index:20;width:92%;max-width:360px}
+.ts{background:#000d;border-radius:12px;padding:8px 12px;margin-bottom:6px;font-size:14px}
+#g{display:flex;flex-direction:column;min-height:100vh;min-height:100dvh}
+#g #tb{flex:1;height:auto;max-height:none;min-height:240px}
+.pw{text-align:center;font-weight:700;background:#000a;border-radius:14px;padding:4px 12px;margin:2px auto;width:max-content;max-width:94%;font-size:14px}
+@media (orientation:landscape) and (max-height:520px){#g #tb{min-height:130px}.pw{font-size:11px;padding:2px 8px;margin:0 auto}.top{padding:2px 6px}.mini{font-size:10px}.bp .ic{width:34px}.bp{max-height:94%;overflow:auto}}
+</style></head><body><div id="toast"></div><div id="a"></div>
 <script>
-let ws,S={},M=null,sel=null,sv=null,LC='';
+let ws,S={},M=null,sel=null,sv=null,CC=null,UC=0;
+const THEMES=[['Teal','linear-gradient(#8ee8c0,#2aa68c 45%,#0d6d63)'],['Peach','linear-gradient(#ffe0c8,#ffab91 50%,#e57373)'],['Sunny','linear-gradient(#fff9c4,#ffd54f 50%,#ff9800)'],['Purple','linear-gradient(#e1bee7,#9575cd 50%,#4527a0)'],['Ocean','linear-gradient(#b3e5fc,#4fc3f7 45%,#0277bd)'],['Forest','linear-gradient(#c8e6c9,#43a047 50%,#1b5e20)'],['Night','linear-gradient(#37474f,#263238 60%,#102027)']];
+const esc=s=>String(s).replace(/</g,'&lt;');
+function toast(m){const d=document.createElement('div');d.className='ts';d.innerHTML='<b>'+esc(m.n)+':</b> '+esc(m.t);d.onclick=()=>{d.remove();openM('chat')};document.getElementById('toast').appendChild(d);setTimeout(()=>d.remove(),5000)}
 let ST={mini:1,sug:0,hl:1,tap:1};try{ST=Object.assign(ST,JSON.parse(localStorage.cbs||'{}'))}catch(e){}
 const send=o=>ws&&ws.readyState==1&&ws.send(JSON.stringify(o));
 function connect(){
@@ -57,6 +71,7 @@ function connect(){
     if(o.gone){localStorage.removeItem('cb');S={};draw();return}
     if(o.err)return alert(o.err);
     if(o.id)try{localStorage.cb=JSON.stringify({code:o.code,id:o.id})}catch(e){}
+    if(o.cc!=null){if(CC!=null&&o.cc>CC&&o.chat.length){const m=o.chat[o.chat.length-1];if(m.n!=o.names[o.seat]&&M!='chat'){UC+=o.cc-CC;toast(m)}}CC=o.cc}
     S=o;draw()};
   ws.onclose=()=>setTimeout(connect,1500);
 }
@@ -74,24 +89,27 @@ const curLay=()=>ST.lay||(innerWidth>900?'l':'m');
 const lay=()=>{ST.lay=curLay()=='l'?'m':'l';try{localStorage.cbs=JSON.stringify(ST)}catch(e){}draw()};
 const layBtn=()=>`<button class="ic" title="Switch layout" onclick="lay()">${curLay()=='l'?'📱':'🖥️'}</button>`;
 const tg=k=>{ST[k]=ST[k]?0:1;try{localStorage.cbs=JSON.stringify(ST)}catch(e){}draw()};
-const openM=m=>{M=m;draw()};
+const openM=m=>{M=m;if(m=='chat')UC=0;draw()};
+const chB=()=>`<button class="ic" onclick="openM('chat')">💬${UC?`<sup style="color:#ffd54f">${UC}</sup>`:''}</button>`;
 const sendChat=()=>{const i=document.getElementById('ci');if(i.value.trim()){send({t:'chat',text:i.value});i.value=''}};
 function valid(c,g){
   if(g.phase!='play'||g.turn!=S.seat)return false;
+  if(c[0]=='J'&&g.tn==0)return false;
   if(!g.trick.length)return c[0]!='J'||g.hand.every(x=>x[0]=='J');
   const led=g.trick[0].c[0];return c[0]=='J'||c[0]==led||led=='J'||!g.hand.some(x=>x[0]==led);
 }
 function tap(c){const g=S.g;if(!valid(c,g))return;if(!ST.tap&&sel!=c){sel=c;draw();return}sel=null;send({t:'play',c})}
-function slider(title,min,max,t,sug){
+function slider(title,min,max,t,sug,ex=''){
   sv=Math.max(min,Math.min(max,sv==null?min:sv));
   return `<div class="bp"><h3>${title}</h3><input type="range" id="sl" min="${min}" max="${max}" value="${sv}" oninput="sv=+this.value;document.getElementById('sn').textContent=sv">
   <div><button class="ic" onclick="sv=Math.max(${min},sv-1);draw()">−</button><b id="sn" style="font-size:28px;margin:0 14px">${sv}</b><button class="ic" onclick="sv=Math.min(${max},sv+1);draw()">+</button>
-  ${sug!=null?`<button class="ic" onclick="sv=${sug};draw()">💡</button>`:''}<button class="g" onclick="send({t:'${t}',v:sv});sv=null">✓</button></div></div>`;
+  ${sug!=null?`<button class="ic" onclick="sv=${sug};draw()">💡</button>`:''}${ex}<button class="g" onclick="send({t:'${t}',v:sv});sv=null">✓</button></div></div>`;
 }
 function modal(){
   const g=S.g;
   if(M=='set')return `<div class="dr"><div class="row"><b>Settings</b><button class="ic" onclick="openM(null)">✕</button></div>
    ${[['mini','Show mini scorecard'],['sug','Suggest bid'],['hl','Highlight valid cards'],['tap','Touch to throw']].map(([k,l])=>`<div class="row">${l}<button class="${ST[k]?'g':''}" onclick="tg('${k}')">${ST[k]?'ON':'OFF'}</button></div>`).join('')}
+   <div class="row" style="flex-wrap:wrap">Background<div>${THEMES.map((t,i)=>`<button class="ic" title="${t[0]}" style="background:${t[1]};border:3px solid ${(ST.bg||0)==i?'#000':'#fff'}" onclick="ST.bg=${i};try{localStorage.cbs=JSON.stringify(ST)}catch(e){};draw()"></button>`).join('')}</div></div>
    <div class="row"><button onclick="localStorage.removeItem('cb');location.reload()">Quit game</button></div></div>`;
   if(M=='pts'){const k=[...Array(nT()).keys()];
    return `<div class="md"><div class="row"><b>Points table</b><button class="ic" onclick="openM(null)">✕</button></div><table><tr><th>Round</th>${k.map(t=>`<th>Team ${TN(t)}</th>`).join('')}</tr>
@@ -103,7 +121,7 @@ function modal(){
   return '';
 }
 function lobby(){
-  return `<div class="top"><span>${layBtn()}<button class="ic" onclick="openM('chat')">💬</button></span><b style="padding:10px">Room PIN: ${S.code}</b><button class="ic" onclick="localStorage.removeItem('cb');location.reload()">✕</button></div>
+  return `<div class="top"><span>${layBtn()}${chB()}<button class="ic" onclick="openM('set')">⚙️</button></span><b style="padding:10px">PIN: ${S.code}</b><button class="ic" onclick="localStorage.removeItem('cb');location.reload()">✕</button></div>
   <div class="box">${S.names.map((x,i)=>`${i+1}. ${x.replace(/</g,'&lt;')}${i==0?' (HOST)':''}`).join('<br>')}<br>Waiting… ${S.names.length}/${S.n}</div>
   <div class="box"><button onclick="navigator.share?navigator.share({title:'Call Break',text:'Join my game, PIN ${S.code}',url:location.href}):prompt('Copy link',location.href)">Share game link</button></div>`+
   (S.host?`<div class="box"><select id="on" onchange="setO()"><option value="4" ${S.n==4?'selected':''}>4 players</option><option value="6" ${S.n==6?'selected':''}>6 players</option></select>
@@ -118,7 +136,7 @@ function game(){
   const mine=hand.filter(c=>c[0]!='J'),min4=g.high?g.high.v+1:5;
   const sug=ST.sug?Math.max(S.n==4?min4:0,mine.filter(c=>+c.slice(1)>=13).length+(hand.length-mine.length)+mine.filter(c=>c[0]==g.trump).length/3|0):null;
   let ctl='';
-  if(my&&g.phase=='bid')ctl=`<div class="bp"><h3>Make your bid (min 5, or pass)</h3><button onclick="send({t:'bid',v:null})">Pass</button></div>`+slider('Bid',min4,16,'bid',sug).replace('class="bp"','class="bp" style="top:72%"');
+  if(my&&g.phase=='bid')ctl=slider('Bid (min 5) or pass',min4,16,'bid',sug,`<button onclick="send({t:'bid',v:null})">Pass</button>`);
   else if(my&&g.phase=='suit')ctl=`<div class="bp"><h3>Choose power suit</h3>${['S','H','D','C'].concat(S.n==4?['N']:[]).map(s=>`<button onclick="send({t:'suit',s:'${s}'})">${SY[s]}</button>`).join('')}</div>`;
   else if(my&&g.phase=='raise')ctl=slider('Team bid',g.high.v+1,16,'raise',null);
   else if(my&&g.phase=='opp')ctl=slider('Your team bid (min '+g.opMin+')',g.opMin,16,'opp',null);
@@ -126,24 +144,24 @@ function game(){
   if(g.phase=='rend')ctl=`<div class="bp"><h3>Round over</h3>${k.map(t=>`Team ${TN(t)}: ${g.rs[t]}`).join(' | ')}<br><button class="g" onclick="send({t:'next'})">${S.round+1>=S.n?'Finish':'Next round'}</button></div>`;
   if(g.phase=='end'){const v=k.map(t=>S.totals[t]),m=Math.max(...v),w=v.map((x,i)=>x==m?i:-1).filter(i=>i>=0);ctl=`<div class="bp"><h3>${w.length>1?'Draw!':'Team '+TN(w[0])+' wins!'}</h3>${k.map(t=>`Team ${TN(t)}: ${S.totals[t]}`).join(' | ')}</div>`}
   const cards=g.trick.length?g.trick:(g.last?g.last.cards:[]);
-  return `<div class="top"><div>${ST.mini?`<table class="mini"><tr><th>Round ${S.round+1}/${S.n}</th>${k.map(t=>`<th>${TN(t)}</th>`).join('')}</tr><tr><td>Bid/Won</td>${k.map(t=>`<td>${g.tb[t]??'-'}/${g.tricks[t]}</td>`).join('')}</tr><tr><td>Total</td>${k.map(t=>`<td>${S.totals[t]}</td>`).join('')}</tr></table>`:''}</div>
-   <div>${layBtn()}<button class="ic" onclick="openM('pts')">📊</button><button class="ic" onclick="openM('chat')">💬</button><button class="ic" onclick="openM('set')">⚙️</button></div></div>
-  <div id="tb"><div style="text-align:center;font-weight:700">Power: ${g.trump?SY[g.trump]:'—'}${g.high?` · ${S.names[g.high.s]} bid ${g.high.v}`:''}</div>
+  return `<div id="g"><div class="top"><div>${ST.mini?`<table class="mini"><tr><th>Round ${S.round+1}/${S.n}</th>${k.map(t=>`<th>${TN(t)}</th>`).join('')}</tr><tr><td>Bid/Won</td>${k.map(t=>`<td>${g.tb[t]??'-'}/${g.tricks[t]}</td>`).join('')}</tr><tr><td>Total</td>${k.map(t=>`<td>${S.totals[t]}</td>`).join('')}</tr></table>`:''}</div>
+   <div>${layBtn()}<button class="ic" onclick="openM('pts')">📊</button>${chB()}<button class="ic" onclick="openM('set')">⚙️</button></div></div>
+  <div class="pw">Power: ${g.trump?SY[g.trump]:'—'}${g.high?` · ${esc(S.names[g.high.s])} bid ${g.high.v}`:''}</div><div id="tb">
    ${S.names.map((x,i)=>{if(i==me)return'';const p=pos(i),t=T(i);return `<div class="pl" style="left:${p[0]}%;top:${p[1]}%"><div class="av ${g.turn==i&&live?'t':''}">${x[0].toUpperCase()}</div><div class="nm">${x.replace(/</g,'&lt;')}</div><div class="pill">🂠 ${g.sizes[i]} · ${TN(t)} ${g.tb[t]??'-'}/${g.tricks[t]}</div></div>`}).join('')}
    ${cards.map(x=>{const p=pos(x.s);return `<div class="tc" style="left:${p[2]}%;top:${p[3]}%;${g.trick.length?'':'opacity:.55'}">${card(x.c)}</div>`}).join('')}
    ${g.phase=='play'&&my?'<div class="ban">Your Turn</div>':g.phase=='play'?`<div class="ban">${S.names[g.turn]}'s turn</div>`:''}
    ${ctl}</div>
   <div style="text-align:center"><span class="pill">You · ${TN(T(me))} ${g.tb[T(me)]??'-'}/${g.tricks[T(me)]}</span></div>
-  <div class="hand">${hand.map(c=>`<span onclick="tap('${c}')">${card(c,(ST.hl&&g.phase=='play'&&my&&!valid(c,g)?'dim ':'')+(sel==c?'sel':''))}</span>`).join('')}</div>`+modal();
+  <div class="hand">${hand.map(c=>`<span onclick="tap('${c}')">${card(c,(ST.hl&&g.phase=='play'&&my&&!valid(c,g)?'dim ':'')+(sel==c?'sel':''))}</span>`).join('')}</div></div>`+modal();
 }
 function draw(){
   const a=document.getElementById('a'),f=document.activeElement,fid=f&&f.id,fv=f&&f.value;
-  document.body.className=curLay()=='l'?'lap':'';
+  document.body.className=curLay()=='l'?'lap':'';document.body.style.background=THEMES[ST.bg||0][1];
   if(!S.code){a.innerHTML=`<div class="box" style="margin-top:30px">${layBtn()}<h2>Call Break</h2><input id="nm" placeholder="Your name"><br>
   <select id="n" style="font-size:16px;padding:10px"><option value="4">4 players</option><option value="6">6 players</option></select>
   <button class="g" onclick="send({t:'create',name:nm.value,n:+n.value})">Create room</button><br>
   <input id="cd" placeholder="Room PIN"><button class="g" onclick="send({t:'join',name:nm.value,code:cd.value})">Join</button></div>`;return}
-  document.body.className=curLay()=='l'?'lap':'';
+  document.body.className=curLay()=='l'?'lap':'';document.body.style.background=THEMES[ST.bg||0][1];
   a.innerHTML=S.started?game():lobby();
   if(fid==='ci'){const n=document.getElementById('ci');if(n){n.value=fv;n.focus()}}
   const c=document.getElementById('ci');if(c&&c.parentNode)c.parentNode.firstElementChild.nextElementSibling.scrollTop=1e5;
