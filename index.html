@@ -1,0 +1,63 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Call Break</title>
+<style>
+body{font-family:system-ui,sans-serif;margin:0;padding:10px;background:#0b5d3b;color:#fff}
+button,input,select{font-size:16px;padding:12px 14px;min-height:44px;margin:3px;border-radius:8px;border:0}
+input[type=number]{width:70px}
+.c{background:#fff;color:#111;border-radius:6px;padding:10px 7px;min-width:30px;display:inline-block;margin:2px;font-weight:700;text-align:center}
+.r{color:#d00}.box{background:#0005;border-radius:10px;padding:8px;margin:6px 0;line-height:1.5}
+.me{outline:3px solid #ffd54a}
+</style></head><body><div id="a"></div>
+<script>
+let ws,S=null;
+const send=o=>ws&&ws.readyState==1&&ws.send(JSON.stringify(o));
+function connect(){
+  ws=new WebSocket((location.protocol=='https:'?'wss':'ws')+'://'+location.host);
+  ws.onopen=()=>{try{const k=JSON.parse(localStorage.cb||'null');if(k)send({t:'rejoin',code:k.code,id:k.id})}catch(e){}};
+  ws.onmessage=e=>{const o=JSON.parse(e.data);
+    if(o.gone){localStorage.removeItem('cb');return}
+    if(o.err)return alert(o.err);
+    if(o.id)try{localStorage.cb=JSON.stringify({code:o.code,id:o.id})}catch(e){}
+    S=o;draw()};
+  ws.onclose=()=>setTimeout(connect,1500);
+}
+connect();
+document.addEventListener('visibilitychange',()=>{if(!document.hidden&&(!ws||ws.readyState>1))connect()});
+const SY={S:'♠',H:'♥',D:'♦',C:'♣',N:'No Color'};
+const L=c=>c[0]=='J'?'🃏':SY[c[0]]+({11:'J',12:'Q',13:'K',14:'A'}[+c.slice(1)]||c.slice(1));
+const card=(c,ok)=>`<span class="c${'HD'.includes(c[0])?' r':''}" ${ok?`onclick="send({t:'play',c:'${c}'})"`:''}>${L(c)}</span>`;
+const nT=()=>S.n==6&&S.tm=='pairs'?3:2,T=s=>'ABC'[s%nT()];
+const ord=c=>c[0]=='J'?-1:'SHDC'.indexOf(c[0])*100-(+c.slice(1));
+function opts(){send({t:'opts',n:+$n.value,tm:$tm.value,rnd:$rn.checked})}
+function draw(){
+  const a=document.getElementById('a');
+  if(!S.code){a.innerHTML=`<h2>Call Break</h2><input id="nm" placeholder="Your name"><br>
+  <select id="n"><option value="4">4 players</option><option value="6">6 players</option></select>
+  <button onclick="send({t:'create',name:nm.value,n:+n.value})">Create room</button><br>
+  <input id="cd" placeholder="Room code"><button onclick="send({t:'join',name:nm.value,code:cd.value})">Join</button>`;return}
+  if(!S.started){
+    a.innerHTML=`<h2>Room ${S.code}</h2><div class="box">${S.names.map((x,i)=>(i+1)+'. '+x).join('<br>')}<br>(${S.names.length}/${S.n} joined)</div>`+
+    (S.host?`<div class="box"><select id="$n" onchange="opts()"><option value="4" ${S.n==4?'selected':''}>4 players</option><option value="6" ${S.n==6?'selected':''}>6 players</option></select>
+    <select id="$tm" onchange="opts()"><option value="alt" ${S.tm=='alt'?'selected':''}>${S.n==6?'1-3-5 vs 2-4-6':'1&3 vs 2&4'}</option>${S.n==6?`<option value="pairs" ${S.tm=='pairs'?'selected':''}>Pairs 1&4, 2&5, 3&6</option>`:''}</select>
+    <label><input type="checkbox" id="$rn" onchange="opts()" ${S.rnd?'checked':''}> Random seats/teams</label><br>
+    <button onclick="send({t:'start'})" ${S.names.length==S.n?'':'disabled'}>Start game</button></div>`:'<p>Waiting for host to start…</p>');return}
+  const g=S.g,me=S.seat,my=g.turn==me;let c='';
+  if(my){
+    if(g.phase=='bid'){const m=g.high?g.high.v+1:5;c=`Your bid: <input id="v" type="number" min="${m}" value="${m}"><button onclick="send({t:'bid',v:+v.value})">Bid</button><button onclick="send({t:'bid',v:null})">Pass</button>`}
+    else if(g.phase=='suit')c='Choose power suit:<br>'+['S','H','D','C'].concat(S.n==4?['N']:[]).map(s=>`<button onclick="send({t:'suit',s:'${s}'})">${SY[s]}</button>`).join('');
+    else if(g.phase=='raise')c=`Team bid (min ${g.high.v+1}): <input id="v" type="number" min="${g.high.v+1}" value="${g.high.v+1}"><button onclick="send({t:'raise',v:+v.value})">Set</button>`;
+    else if(g.phase=='opp')c=`Your team's bid (min ${g.opMin}): <input id="v" type="number" min="${g.opMin}" value="${g.opMin}"><button onclick="send({t:'opp',v:+v.value})">Set</button>`;
+    else if(g.phase=='bid2')c=`Your bid (0+): <input id="v" type="number" min="0" value="0"><button onclick="send({t:'bid2',v:+v.value})">Bid</button>`;
+  }
+  const tot=Object.keys(S.totals).slice(0,nT()).map(t=>'Team '+'ABC'[t]+': '+S.totals[t]);
+  if(g.phase=='rend')c=`Round result: ${Object.keys(g.rs).map(t=>'Team '+'ABC'[t]+' '+g.rs[t]).join(' | ')}<br><button onclick="send({t:'next'})">${S.round+1>=S.n?'Finish':'Next round'}</button>`;
+  if(g.phase=='end'){const v=Object.keys(S.totals).slice(0,nT()).map(t=>S.totals[t]),m=Math.max(...v),w=v.map((x,i)=>x==m?i:-1).filter(i=>i>=0);
+    c=w.length>1?'Draw!':'Winner: Team '+'ABC'[w[0]]}
+  const hand=[...g.hand].sort((x,y)=>ord(x)-ord(y));
+  a.innerHTML=`<div class="box">Round ${S.round+1}/${S.n} · Power: ${g.trump?SY[g.trump]:'—'}${g.high?` · High bid: ${S.names[g.high.s]} (${g.high.v})`:''}<br>
+  Bids: ${Object.keys(g.tb).map(t=>'Team '+'ABC'[t]+' '+g.tb[t]).join(' | ')||'—'} · Tricks: ${Object.keys(g.tricks).map(t=>'ABC'[t]+' '+g.tricks[t]).join(' ')}<br>Totals: ${tot.join(' | ')}</div>
+  <div class="box">${S.names.map((x,i)=>`<span ${i==me?'class="me"':''}>${g.turn==i&&g.phase!='rend'&&g.phase!='end'?'▶ ':''}${x} (${T(i)}${g.ib[i]!=null?', bid '+g.ib[i]:''})</span>`).join(' · ')}</div>
+  <div class="box">Table: ${g.trick.map(x=>S.names[x.s]+' '+card(x.c)).join(' ')||'—'}${g.last?`<br><small>Last trick won by ${S.names[g.last.w]}: ${g.last.cards.map(x=>L(x.c)).join(' ')}</small>`:''}</div>
+  <div class="box">${c||(g.phase=='play'?(my?'Your turn — tap a card':'Waiting for '+S.names[g.turn]):'Waiting for '+S.names[g.turn])}</div>
+  <div>${hand.map(x=>card(x,g.phase=='play'&&my)).join('')}</div>`;
+}
+</script></body></html>

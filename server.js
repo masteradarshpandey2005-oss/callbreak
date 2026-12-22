@@ -1,0 +1,114 @@
+const http=require('http'),fs=require('fs'),{WebSocketServer}=require('ws');
+const srv=http.createServer((q,r)=>{r.setHeader('Content-Type','text/html;charset=utf-8');r.end(fs.readFileSync(__dirname+'/index.html'))});
+const wss=new WebSocketServer({server:srv}),rooms={},SU=['S','H','D','C'];
+const shuf=a=>{for(let i=a.length-1;i>0;i--){const j=Math.random()*(i+1)|0;[a[i],a[j]]=[a[j],a[i]]}return a};
+const uid=()=>Math.random().toString(36).slice(2,10);
+const isJ=c=>c[0]=='J',rk=c=>+c.slice(1);
+const nT=R=>R.n==6&&R.tm=='pairs'?3:2,tOf=(R,s)=>s%nT(R);
+
+function newRound(R){
+  const n=R.n,per=n==4?13:9;let d=[];
+  for(const s of SU)for(let r=2;r<=14;r++)d.push(s+r);
+  d.push('J1','J2');
+  if(n==4){ // remove one random joker and one random 2
+    const j='J'+(1+(Math.random()*2|0)),x=shuf(d.filter(c=>!isJ(c)&&rk(c)==2))[0];
+    d=d.filter(c=>c!=j&&c!=x);
+  }
+  let h;
+  do{shuf(d);h=[];for(let s=0;s<n;s++)h.push(d.slice(s*per,(s+1)*per))}
+  while(h.some(x=>x.filter(isJ).length>1)); // nobody holds both jokers
+  const st=R.round%n;
+  R.g={hands:h,first4:h[st].slice(0,4),starter:st,turn:st,turns:0,phase:n==4?'bid':'suit',
+    high:null,trump:null,ib:{},tb:{},tricks:{},pen:{},trick:[],tn:0,last:null,rs:null,per,opMin:0};
+  for(let t=0;t<nT(R);t++)R.g.tricks[t]=0;
+}
+
+function play(R,seat,c){
+  const g=R.g,h=g.hands[seat];
+  if(!h.includes(c))return;
+  const last=g.tn==g.per-1;
+  if(isJ(c)){
+    if(!g.trick.length&&h.some(x=>!isJ(x)))return; // joker cannot lead
+    if(g.tn==0||last)g.pen[tOf(R,seat)]=1;          // first/last trick penalty
+  }
+  h.splice(h.indexOf(c),1);g.trick.push({s:seat,c});g.turn=(seat+1)%R.n;
+  if(g.trick.length<R.n)return;
+  const led=g.trick[0].c[0];
+  let w=g.trick.find(x=>isJ(x.c)); // first joker wins; later jokers are plain cards that never win
+  if(!w){
+    const pick=su=>g.trick.filter(x=>x.c[0]==su).sort((a,b)=>rk(b.c)-rk(a.c))[0];
+    w=(g.trump!='N'&&pick(g.trump))||pick(led);
+  }
+  g.tricks[tOf(R,w.s)]++;g.last={cards:g.trick,w:w.s};g.trick=[];g.turn=w.s;g.tn++;
+  if(g.tn==g.per){
+    g.rs={};
+    for(let t=0;t<nT(R);t++){
+      const B=g.tb[t],k=g.tricks[t];
+      g.rs[t]=(g.pen[t]||k<B)?-B:Math.round((B+(k-B)/10)*10)/10;
+      R.tot[t]=Math.round((R.tot[t]+g.rs[t])*10)/10;
+    }
+    g.phase='rend';
+  }
+}
+
+function act(R,seat,m){
+  const g=R.g,n=R.n;if(!g||seat<0)return;
+  if(m.t=='bid'&&g.phase=='bid'&&g.turn==seat){
+    if(m.v!=null){if(!(m.v>=5&&(!g.high||m.v>g.high.v)))return;g.high={v:+m.v,s:seat}}
+    g.turns++;g.turn=(seat+1)%n;
+    if(g.turns==n){if(!g.high)newRound(R);else{g.phase='suit';g.turn=g.high.s}} // all pass = redeal
+  }else if(m.t=='suit'&&g.phase=='suit'&&g.turn==seat&&(SU.includes(m.s)||(m.s=='N'&&n==4))){
+    g.trump=m.s;
+    if(n==4)g.phase='raise';else{g.phase='bid2';g.turn=g.starter;g.turns=0}
+  }else if(m.t=='raise'&&g.phase=='raise'&&g.turn==seat&&m.v>=g.high.v+1){
+    g.tb[tOf(R,seat)]=+m.v;g.opMin=Math.max(0,11-m.v);g.phase='opp';g.turn=(seat+1)%4;
+  }else if(m.t=='opp'&&g.phase=='opp'&&g.turn==seat&&m.v>=g.opMin){
+    g.tb[tOf(R,seat)]=+m.v;g.phase='play';g.turn=g.high.s;
+  }else if(m.t=='bid2'&&g.phase=='bid2'&&g.turn==seat&&m.v>=0){
+    g.ib[seat]=+m.v;g.turns++;g.turn=(seat+1)%n;
+    if(g.turns==6){
+      for(let t=0;t<nT(R);t++)g.tb[t]=0;
+      for(const s in g.ib)g.tb[tOf(R,+s)]+=g.ib[s];
+      for(const t in g.tb)g.tb[t]=Math.max(2,g.tb[t]);
+      g.phase='play';g.turn=g.starter;
+    }
+  }else if(m.t=='play'&&g.phase=='play'&&g.turn==seat)play(R,seat,m.c);
+  else if(m.t=='next'&&g.phase=='rend'){R.round++;if(R.round>=n){g.phase='end'}else newRound(R)}
+}
+
+function push(R){
+  R.ps.forEach((p,s)=>{
+    if(p.ws.readyState!=1)return;
+    const g=R.g,o={code:R.code,n:R.n,tm:R.tm,rnd:R.rnd,host:s==0,names:R.ps.map(x=>x.name),id:p.id,seat:s,started:!!g,totals:R.tot,round:R.round};
+    if(g)o.g={phase:g.phase,turn:g.turn,starter:g.starter,trump:g.trump,high:g.high,ib:g.ib,tb:g.tb,tricks:g.tricks,
+      trick:g.trick,last:g.last,rs:g.rs,opMin:g.opMin,hand:(g.phase=='suit'&&R.n==6)?g.first4:g.hands[s]};
+    p.ws.send(JSON.stringify(o));
+  });
+}
+
+wss.on('connection',ws=>{
+  let R=null;
+  ws.on('message',d=>{
+    let m;try{m=JSON.parse(d)}catch{return}
+    const nm=String(m.name||'Player').slice(0,12);
+    if(m.t=='create'){
+      const code=Math.random().toString(36).slice(2,7).toUpperCase();
+      R=rooms[code]={code,n:[4,6].includes(m.n)?m.n:4,tm:'alt',rnd:false,ps:[{ws,name:nm,id:uid()}],tot:{0:0,1:0,2:0},round:0,g:null};push(R);
+    }else if(m.t=='join'){
+      const r=rooms[String(m.code||'').toUpperCase()];
+      if(!r||r.g||r.ps.length>=r.n)return ws.send(JSON.stringify({err:'Cannot join this room'}));
+      R=r;R.ps.push({ws,name:nm,id:uid()});push(R);
+    }else if(m.t=='rejoin'){
+      const r=rooms[m.code],p=r&&r.ps.find(x=>x.id===m.id);
+      if(!p)return ws.send(JSON.stringify({err:'gone',gone:1}));
+      p.ws=ws;R=r;push(R);
+    }else if(!R)return;
+    else if(m.t=='opts'&&R.ps[0].ws===ws&&!R.g){
+      if([4,6].includes(m.n))R.n=m.n;if(['alt','pairs'].includes(m.tm))R.tm=m.tm;R.rnd=!!m.rnd;push(R);
+    }else if(m.t=='start'&&R.ps[0].ws===ws&&!R.g&&R.ps.length==R.n){
+      if(R.rnd)shuf(R.ps); // random seats = random teams
+      R.round=0;newRound(R);push(R);
+    }else{act(R,R.ps.findIndex(p=>p.ws===ws),m);push(R)}
+  });
+});
+srv.listen(process.env.PORT||3000,()=>console.log('Call Break on port '+(process.env.PORT||3000)));
