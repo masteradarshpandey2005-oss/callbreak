@@ -27,6 +27,7 @@ function play(R,seat,c){
   const g=R.g,h=g.hands[seat];
   if(!h.includes(c))return;
   const last=g.tn==g.per-1;
+  if(!isJ(c)&&g.trick.length){const led=g.trick[0].c[0];if(c[0]!=led&&led!='J'&&h.some(x=>x[0]==led))return} // must follow suit (joker always allowed)
   if(isJ(c)){
     if(!g.trick.length&&h.some(x=>!isJ(x)))return; // joker cannot lead
     if(g.tn==0||last)g.pen[tOf(R,seat)]=1;          // first/last trick penalty
@@ -47,7 +48,7 @@ function play(R,seat,c){
       g.rs[t]=(g.pen[t]||k<B)?-B:Math.round((B+(k-B)/10)*10)/10;
       R.tot[t]=Math.round((R.tot[t]+g.rs[t])*10)/10;
     }
-    g.phase='rend';
+    R.hist.push({tb:{...g.tb},tk:{...g.tricks},rs:{...g.rs}});g.phase='rend';
   }
 }
 
@@ -79,9 +80,9 @@ function act(R,seat,m){
 function push(R){
   R.ps.forEach((p,s)=>{
     if(p.ws.readyState!=1)return;
-    const g=R.g,o={code:R.code,n:R.n,tm:R.tm,rnd:R.rnd,host:s==0,names:R.ps.map(x=>x.name),id:p.id,seat:s,started:!!g,totals:R.tot,round:R.round};
+    const g=R.g,o={code:R.code,n:R.n,tm:R.tm,rnd:R.rnd,host:s==0,names:R.ps.map(x=>x.name),id:p.id,seat:s,started:!!g,chat:R.chat,hist:R.hist,totals:R.tot,round:R.round};
     if(g)o.g={phase:g.phase,turn:g.turn,starter:g.starter,trump:g.trump,high:g.high,ib:g.ib,tb:g.tb,tricks:g.tricks,
-      trick:g.trick,last:g.last,rs:g.rs,opMin:g.opMin,hand:(g.phase=='suit'&&R.n==6)?g.first4:g.hands[s]};
+      trick:g.trick,last:g.last,sizes:g.hands.map(x=>x.length),rs:g.rs,opMin:g.opMin,hand:(g.phase=='suit'&&R.n==6)?g.first4:g.hands[s]};
     p.ws.send(JSON.stringify(o));
   });
 }
@@ -93,7 +94,7 @@ wss.on('connection',ws=>{
     const nm=String(m.name||'Player').slice(0,12);
     if(m.t=='create'){
       const code=Math.random().toString(36).slice(2,7).toUpperCase();
-      R=rooms[code]={code,n:[4,6].includes(m.n)?m.n:4,tm:'alt',rnd:false,ps:[{ws,name:nm,id:uid()}],tot:{0:0,1:0,2:0},round:0,g:null};push(R);
+      R=rooms[code]={code,n:[4,6].includes(m.n)?m.n:4,tm:'alt',rnd:false,ps:[{ws,name:nm,id:uid()}],tot:{0:0,1:0,2:0},round:0,g:null,chat:[],hist:[]};push(R);
     }else if(m.t=='join'){
       const r=rooms[String(m.code||'').toUpperCase()];
       if(!r||r.g||r.ps.length>=r.n)return ws.send(JSON.stringify({err:'Cannot join this room'}));
@@ -108,6 +109,9 @@ wss.on('connection',ws=>{
     }else if(m.t=='start'&&R.ps[0].ws===ws&&!R.g&&R.ps.length==R.n){
       if(R.rnd)shuf(R.ps); // random seats = random teams
       R.round=0;newRound(R);push(R);
+    }else if(m.t=='chat'){
+      const p=R.ps.find(x=>x.ws===ws);
+      R.chat.push({n:p.name,t:String(m.text||'').slice(0,120)});R.chat=R.chat.slice(-40);push(R);
     }else{act(R,R.ps.findIndex(p=>p.ws===ws),m);push(R)}
   });
 });
