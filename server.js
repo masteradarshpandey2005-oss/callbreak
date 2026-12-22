@@ -78,40 +78,83 @@ function act(R,seat,m){
   else if(m.t=='next'&&g.phase=='rend'){R.round++;if(R.round>=n){g.phase='end'}else newRound(R)}
 }
 
+
+const sysMsg=(R,t)=>{R.cc++;R.chat.push({n:'📢',t});R.chat=R.chat.slice(-40)};
+const rank=c=>+c.slice(1),cnt=(h,s)=>h.filter(c=>c[0]==s).length,LV={easy:.3,normal:.1,hard:.02};
+function est(h){let e=h.filter(isJ).length;for(const s of SU){const cs=h.filter(c=>c[0]==s).map(rank),l=cs.length;
+  e+=(cs.includes(14)?1:0)+(cs.includes(13)&&l>1?.8:0)+(cs.includes(12)&&l>2?.4:0)+(l>=4?(l-3)*.9:0)}return e}
+function legal(g,h,c){if(isJ(c))return g.tn>0&&(g.trick.length>0||h.every(isJ));
+  if(g.trick.length){const l=g.trick[0].c[0];return l=='J'||c[0]==l||!h.some(x=>x[0]==l)}return true}
+function winOf(g,tr){const w=tr.find(x=>isJ(x.c));if(w)return w;const pk=su=>tr.filter(x=>x.c[0]==su).sort((a,b)=>rank(b.c)-rank(a.c))[0];return(g.trump!='N'&&pk(g.trump))||pk(tr[0].c[0])}
+function botMove(R,s){
+  const g=R.g,n=R.n,h=(g.phase=='suit'&&n==6)?g.first4:g.hands[s],mis=Math.random()<(LV[R.lvl]||.1),tm=tOf(R,s),e=est(h),pm=()=>mis?(Math.random()<.5?-1:1):0;
+  if(g.phase=='bid'){const v=Math.round(e+.3)+pm(),min=g.high?g.high.v+1:5,mate=g.high&&tOf(R,g.high.s)==tm;
+    return(v<min||(mate&&v<min+1))?{t:'bid',v:null}:{t:'bid',v}}
+  if(g.phase=='suit'){const sc=su=>{const cs=h.filter(c=>c[0]==su).map(rank);return cs.length+(cs.includes(14)?2:0)+(cs.includes(13)?1.5:0)+(cs.includes(12)?.7:0)};
+    let b=SU.slice().sort((a,c)=>sc(c)-sc(a))[0];if(n==4&&sc(b)<4.5)b='N';if(mis)b=SU[Math.random()*4|0];return{t:'suit',s:b}}
+  if(g.phase=='raise')return{t:'raise',v:g.high.v+1+(e>=g.high.v+3?1:0)};
+  if(g.phase=='opp')return{t:'opp',v:Math.max(g.opMin,Math.round(e*.8))};
+  if(g.phase=='bid2')return{t:'bid2',v:Math.max(0,Math.floor(e)+pm())};
+  const L=h.filter(c=>legal(g,h,c));if(!L.length)return null;
+  const nj=L.filter(c=>!isJ(c)),need=(g.tb[tm]||0)-g.tricks[tm],val=c=>rank(c)+(c[0]==g.trump?20:0),asc=a=>a.slice().sort((x,y)=>val(x)-val(y)),jk=L.find(isJ);
+  if(mis&&nj.length)return{t:'play',c:nj[Math.random()*nj.length|0]};
+  if(!g.trick.length){const side=nj.filter(c=>c[0]!=g.trump),a=asc(side.length?side:(nj.length?nj:L));return{t:'play',c:need>0?a[a.length-1]:a[0]}}
+  const mate=tOf(R,winOf(g,g.trick).s)==tm,win=asc(nj.filter(c=>winOf(g,[...g.trick,{s,c}]).s==s));
+  if(jk&&(g.tn>=g.per-3||(need>0&&!mate&&!win.length)))return{t:'play',c:jk};
+  if(mate&&nj.length)return{t:'play',c:asc(nj)[0]};
+  if(win.length&&(need>0||g.tn>=g.per-3||g.trick.length==n-1))return{t:'play',c:win[0]};
+  return{t:'play',c:nj.length?asc(nj)[0]:(jk||L[0])}}
+function sched(R){const g=R.g;if(!g||R.bt||['rend','end'].includes(g.phase))return;const p=R.ps[g.turn];if(!p||!p.bot)return;
+  R.bt=setTimeout(()=>{R.bt=null;const g2=R.g;if(!g2)return;const q=R.ps[g2.turn];if(q&&q.bot){const m=botMove(R,g2.turn);if(m)act(R,g2.turn,m)}push(R)},1000)}
+
 function push(R){
   R.ps.forEach((p,s)=>{
-    if(p.ws.readyState!=1)return;
-    const g=R.g,o={code:R.code,n:R.n,tm:R.tm,rnd:R.rnd,host:s==0,names:R.ps.map(x=>x.name),id:p.id,seat:s,started:!!g,chat:R.chat,hist:R.hist,cc:R.cc,totals:R.tot,round:R.round};
+    if(!p.ws||p.ws.readyState!=1)return;
+    const g=R.g,o={code:R.code,n:R.n,tm:R.tm,rnd:R.rnd,host:!!p.host,bots:R.ps.map(x=>!!x.bot),lvl:R.lvl,names:R.ps.map(x=>x.name),id:p.id,seat:s,started:!!g,chat:R.chat,hist:R.hist,cc:R.cc,totals:R.tot,round:R.round};
     if(g)o.g={phase:g.phase,turn:g.turn,starter:g.starter,trump:g.trump,high:g.high,ib:g.ib,tb:g.tb,tricks:g.tricks,
       tn:g.tn,trick:g.trick,last:g.last,sizes:g.hands.map(x=>x.length),rs:g.rs,opMin:g.opMin,hand:(g.phase=='suit'&&R.n==6)?g.first4:g.hands[s]};
     p.ws.send(JSON.stringify(o));
   });
+  sched(R);
 }
 
 wss.on('connection',ws=>{
   let R=null;
+  const isH=()=>R&&R.ps.some(p=>p.ws===ws&&p.host);
   ws.on('message',d=>{
     let m;try{m=JSON.parse(d)}catch{return}
     const nm=String(m.name||'Player').slice(0,12);
     if(m.t=='create'){
       const code=Math.random().toString(36).slice(2,7).toUpperCase();
-      R=rooms[code]={code,n:[4,6].includes(m.n)?m.n:4,tm:'alt',rnd:false,ps:[{ws,name:nm,id:uid()}],tot:{0:0,1:0,2:0},round:0,g:null,chat:[],hist:[],cc:0};push(R);
+      R=rooms[code]={code,n:[4,6].includes(m.n)?m.n:4,tm:'alt',rnd:false,lvl:'normal',ps:[{ws,name:nm,id:uid(),host:true}],tot:{0:0,1:0,2:0},round:0,g:null,chat:[],hist:[],cc:0};push(R);
     }else if(m.t=='join'){
       const r=rooms[String(m.code||'').toUpperCase()];
-      if(!r||r.g||r.ps.length>=r.n)return ws.send(JSON.stringify({err:'Cannot join this room'}));
-      R=r;R.ps.push({ws,name:nm,id:uid()});push(R);
+      if(!r)return ws.send(JSON.stringify({err:'Room not found'}));
+      const np={ws,name:nm,id:uid()},bi=r.ps.findIndex(x=>x.bot);
+      if(!r.g&&r.ps.length<r.n)r.ps.push(np);
+      else if(bi>=0){r.ps[bi]=np;sysMsg(r,nm+' joined and took over a bot seat')}
+      else return ws.send(JSON.stringify({err:'Room is full'}));
+      R=r;push(R);
     }else if(m.t=='rejoin'){
       const r=rooms[m.code],p=r&&r.ps.find(x=>x.id===m.id);
       if(!p)return ws.send(JSON.stringify({err:'gone',gone:1}));
       p.ws=ws;R=r;push(R);
     }else if(!R)return;
-    else if(m.t=='opts'&&R.ps[0].ws===ws&&!R.g){
-      if([4,6].includes(m.n))R.n=m.n;if(['alt','pairs'].includes(m.tm))R.tm=m.tm;R.rnd=!!m.rnd;push(R);
-    }else if(m.t=='start'&&R.ps[0].ws===ws&&!R.g&&R.ps.length==R.n){
+    else if(m.t=='opts'&&isH()&&!R.g){
+      if([4,6].includes(m.n))R.n=m.n;if(['alt','pairs'].includes(m.tm))R.tm=m.tm;R.rnd=!!m.rnd;if(['easy','normal','hard'].includes(m.lvl))R.lvl=m.lvl;push(R);
+    }else if(m.t=='start'&&isH()&&!R.g&&R.ps.length==R.n){
       if(R.rnd)shuf(R.ps); // random seats = random teams
       R.round=0;newRound(R);push(R);
+    }else if(m.t=='addbot'&&isH()&&!R.g&&R.ps.length<R.n){
+      R.ps.push({bot:1,name:'Bot '+(R.ps.filter(x=>x.bot).length+1),id:uid()});push(R);
+    }else if(m.t=='kick'&&isH()){
+      const k=R.ps[m.seat];if(!k||k.host)return;
+      if(k.ws)k.ws.send(JSON.stringify({kicked:1}));
+      if(R.g){if(k.bot)return;R.ps[m.seat]={bot:1,name:'Bot ('+k.name+')',id:uid()};sysMsg(R,k.name+' was removed by the host. A bot has taken over their seat.')}
+      else{R.ps.splice(m.seat,1);if(!k.bot)sysMsg(R,k.name+' was removed by the host')}
+      push(R);
     }else if(m.t=='chat'){
-      const p=R.ps.find(x=>x.ws===ws);
+      const p=R.ps.find(x=>x.ws===ws);if(!p)return;
       R.cc++;R.chat.push({n:p.name,t:String(m.text||'').slice(0,120)});R.chat=R.chat.slice(-40);push(R);
     }else{act(R,R.ps.findIndex(p=>p.ws===ws),m);push(R)}
   });
