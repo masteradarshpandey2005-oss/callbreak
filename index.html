@@ -85,6 +85,8 @@ body.lap .hand .c{width:66px;margin-left:-20px}body.lap .tc .c{width:72px}
 .dr{animation:slide .22s ease-out}@keyframes slide{from{transform:translateX(100%)}}
 .ban{transition:opacity .2s}
 @media (prefers-reduced-motion:reduce){*{animation-duration:.01ms!important;animation-delay:0s!important;transition-duration:.01ms!important}}
+.pw{margin-bottom:8px;position:relative;z-index:2}#tb{margin-top:4px}
+@media (orientation:landscape) and (max-height:520px){.fan{display:none}.pl .nm{font-size:10px}}
 </style></head><body><svg style="display:none"><symbol id="sS" viewBox="0 0 24 24"><path d="M12 2C8 8 3 10 3 14a4.5 4.5 0 0 0 8 2.5c0 2-.5 3.5-2 5h6c-1.5-1.5-2-3-2-5A4.5 4.5 0 0 0 21 14c0-4-5-6-9-12z"/></symbol><symbol id="sH" viewBox="0 0 24 24"><path d="M12 21s-8-5.2-8-11a4.5 4.5 0 0 1 8-2.8A4.5 4.5 0 0 1 20 10c0 5.8-8 11-8 11z"/></symbol><symbol id="sD" viewBox="0 0 24 24"><path d="M12 2l8 10-8 10-8-10z"/></symbol><symbol id="sC" viewBox="0 0 24 24"><path d="M12 2a4.2 4.2 0 0 0-3.6 6.3A4.5 4.5 0 1 0 11 15.5c0 2-.5 4-2 6h6c-1.5-2-2-4-2-6a4.5 4.5 0 1 0 2.6-7.2A4.2 4.2 0 0 0 12 2z"/></symbol><symbol id="i-star" viewBox="0 0 24 24"><path d="M12 2l3 7 7 .6-5.3 4.6 1.7 7.3L12 17.8 5.6 21.5l1.7-7.3L2 9.6 9 9z"/></symbol>
 <symbol id="i-chart" viewBox="0 0 24 24"><path d="M5 20V10M12 20V4M19 20v-7"/></symbol><symbol id="i-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol><symbol id="i-gear" viewBox="0 0 24 24"><circle cx="12" cy="12" r="3.5"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M5 5l2 2M17 17l2 2M19 5l-2 2M7 17l-2 2"/></symbol><symbol id="i-phone" viewBox="0 0 24 24"><rect x="7" y="2" width="10" height="20" rx="2"/></symbol><symbol id="i-desk" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="12" rx="2"/><path d="M8 20h8M12 16v4"/></symbol><symbol id="i-bulb" viewBox="0 0 24 24"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3 11v2h6v-2a6 6 0 0 0-3-11z"/></symbol><symbol id="i-robot" viewBox="0 0 24 24"><rect x="5" y="8" width="14" height="11" rx="3"/><path d="M12 4v4"/><circle cx="9.5" cy="13" r="1"/><circle cx="14.5" cy="13" r="1"/></symbol><symbol id="i-x" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol><symbol id="i-cards" viewBox="0 0 24 24"><rect x="6" y="5" width="11" height="15" rx="2"/><path d="M9 2h9a2 2 0 0 1 2 2v12"/></symbol></svg>
 <div id="toast"></div><div id="a"></div>
@@ -118,8 +120,8 @@ const card=(c,x='',st='')=>`<span class="c ${x}" style="background-position:${SP
 let PT=new Set(),PH=new Set(),SWK='';
 const nT=()=>S.n==6&&S.tm=='pairs'?3:2,T=s=>s%nT(),TN=t=>'ABC'[t];
 const ord=c=>c[0]=='J'?-1:'SHDC'.indexOf(c[0])*100-(+c.slice(1));
-const P4=[[50,90,50,64],[10,45,34,50],[50,8,50,34],[90,45,66,50]];
-const P6=[[50,90,50,64],[10,66,32,58],[10,26,32,42],[50,8,50,34],[90,26,68,42],[90,66,68,58]];
+const P4=[[50,90,50,64],[10,45,34,50],[50,8,50,42],[90,45,66,50]];
+const P6=[[50,90,50,64],[10,66,32,58],[10,26,32,42],[50,8,50,42],[90,26,68,42],[90,66,68,58]];
 const setO=()=>send({t:'opts',lvl:(document.getElementById('olv')||{}).value,n:+document.getElementById('on').value,tm:document.getElementById('otm').value,rnd:document.getElementById('orn').checked});
 const curLay=()=>ST.lay||(innerWidth>900?'l':'m');
 const lay=()=>{ST.lay=curLay()=='l'?'m':'l';try{localStorage.cbs=JSON.stringify(ST)}catch(e){}draw()};
@@ -194,7 +196,7 @@ function game(){
   return `<div id="g"><div class="top"><div>${ST.mini?`<table class="mini"><tr><th>Round ${S.round+1}/${S.n}</th>${k.map(t=>`<th>${TN(t)}</th>`).join('')}</tr><tr><td>Bid/Won</td>${k.map(t=>`<td>${g.tb[t]??'-'}/${g.tricks[t]}</td>`).join('')}</tr><tr><td>Total</td>${k.map(t=>`<td>${S.totals[t]}</td>`).join('')}</tr></table>`:''}</div>
    <div>${layBtn()}<button class="ic" onclick="openM('pts')">${ic('chart')}</button>${chB()}<button class="ic" onclick="openM('set')">${ic('gear')}</button></div></div>
   <div class="pw">Power: ${g.trump?SY[g.trump]:'—'}${g.high?` · ${esc(S.names[g.high.s])} bid ${g.high.v}`:''}</div><div id="tb">
-   ${S.names.map((x,i)=>{if(i==me)return'';const p=pos(i),t=T(i);return `<div class="pl" style="left:${p[0]}%;top:${p[1]}%"><div class="av ${g.turn==i&&live?'t':''}">${S.bots[i]?ic('robot'):esc(x[0]).toUpperCase()}</div>${S.host&&!S.bots[i]?`<button class="kx" onclick="if(confirm('Remove this player? A bot will take over.'))send({t:'kick',seat:${i}})">${ic('x')}</button>`:''}<div class="nm">${x.replace(/</g,'&lt;')}</div><div class="fan">${'<i class="bkc"></i>'.repeat(Math.min(g.sizes[i],5))}</div><div class="pill">${g.sizes[i]} · ${TN(t)} ${g.tb[t]??'-'}/${g.tricks[t]}</div></div>`}).join('')}
+   ${S.names.map((x,i)=>{if(i==me)return'';const p=pos(i),t=T(i);return `<div class="pl" style="left:${p[0]}%;${p[1]<15?'top:1%;transform:translate(-50%,0)':'top:'+p[1]+'%'}"><div class="av ${g.turn==i&&live?'t':''}">${S.bots[i]?ic('robot'):esc(x[0]).toUpperCase()}</div>${S.host&&!S.bots[i]?`<button class="kx" onclick="if(confirm('Remove this player? A bot will take over.'))send({t:'kick',seat:${i}})">${ic('x')}</button>`:''}<div class="nm">${x.replace(/</g,'&lt;')}</div><div class="fan">${'<i class="bkc"></i>'.repeat(Math.min(g.sizes[i],5))}</div><div class="pill">${g.sizes[i]} · ${TN(t)} ${g.tb[t]??'-'}/${g.tricks[t]}</div></div>`}).join('')}
    ${tcH}
    ${g.phase=='play'&&my?'<div class="ban">Your Turn</div>':g.phase=='play'?`<div class="ban">${S.names[g.turn]}'s turn</div>`:''}
    ${ctl}</div>
